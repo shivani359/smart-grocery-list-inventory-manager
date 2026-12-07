@@ -1,0 +1,112 @@
+datasource db { provider = "postgresql"
+  url = env("DATABASE_URL") }
+generator client { provider = "prisma-client-js" }
+
+enum Unit { PIECE G KG ML L TBSP TSP PACK }
+enum Role { OWNER MEMBER }
+
+model User {
+  id         String @id @default(cuid())
+  email      String @unique
+  password   String
+  name       String?
+  households HouseholdMember[]
+  createdAt  DateTime @default(now())
+}
+model Household {
+  id      String @id @default(cuid())
+  name    String
+  members HouseholdMember[]
+  items   Item[]
+  lists   GroceryList[]
+  recipes Recipe[]
+  notifications Notification[]
+}
+model HouseholdMember {
+  id          String @id @default(cuid())
+  userId      String
+  householdId String
+  role        Role @default(MEMBER)
+  user        User @relation(fields: [userId], references: [id])
+  household   Household @relation(fields: [householdId], references: [id])
+  @@unique([userId, householdId])
+}
+model Item {
+  id             String @id @default(cuid())
+  householdId    String
+  name           String
+  barcode        String?
+  defaultUnit    Unit @default(PIECE)
+  category       String?
+  preferredAisle String?
+  minQty         Float @default(1)
+  inventory      InventoryLot[]
+  prices         PriceHistory[]
+  household      Household @relation(fields: [householdId], references: [id])
+}
+model InventoryLot {
+  id          String @id @default(cuid())
+  itemId      String
+  qty         Float
+  unit        Unit
+  boughtAt    DateTime @default(now())
+  expiryAt    DateTime?
+  notes       String?
+  consumedQty Float @default(0)
+  item        Item @relation(fields: [itemId], references: [id])
+}
+model GroceryList {
+  id          String @id @default(cuid())
+  householdId String
+  title       String @default("Main List")
+  entries     GroceryEntry[]
+  createdAt   DateTime @default(now())
+  household   Household @relation(fields: [householdId], references: [id])
+}
+model GroceryEntry {
+  id         String @id @default(cuid())
+  listId     String
+  itemId     String?
+  customText String?
+  qty        Float?
+  unit       Unit?
+  neededBy   DateTime?
+  checked    Boolean @default(false)
+  source     String?
+  list       GroceryList @relation(fields: [listId], references: [id])
+  item       Item? @relation(fields: [itemId], references: [id])
+}
+model Recipe {
+  id          String @id @default(cuid())
+  householdId String
+  title       String
+  stepsMd     String @default("")
+  ingredients RecipeIngredient[]
+  household   Household @relation(fields: [householdId], references: [id])
+}
+model RecipeIngredient {
+  id       String @id @default(cuid())
+  recipeId String
+  itemId   String?
+  name     String
+  qty      Float
+  unit     Unit
+  recipe   Recipe @relation(fields: [recipeId], references: [id])
+}
+model PriceHistory {
+  id         String @id @default(cuid())
+  itemId     String
+  store      String?
+  price      Float
+  currency   String @default("INR")
+  recordedAt DateTime @default(now())
+  item       Item @relation(fields: [itemId], references: [id])
+}
+model Notification {
+  id          String @id @default(cuid())
+  householdId String
+  kind        String
+  message     String
+  createdAt   DateTime @default(now())
+  household   Household @relation(fields: [householdId], references: [id])
+}
